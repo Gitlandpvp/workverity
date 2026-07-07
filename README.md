@@ -1,56 +1,102 @@
-# Welcome to your Expo app 👋
+# Empleos — Plataforma de empleo (estilo LinkedIn)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+App **multiplataforma (Android · iOS · Web)** hecha con **Expo (React Native)** donde las
+empresas publican ofertas y los candidatos aplican.
 
-## Get started
+- **Frontend:** Expo SDK 57 + Expo Router (una sola base de código para las 3 plataformas)
+- **Backend:** Supabase (PostgreSQL + Auth) — con un **modo demo** integrado para probar sin configurar nada
 
-1. Install dependencies
+## Funcionalidades
 
-   ```bash
-   npm install
-   ```
+**Empresas**
+- Registro / inicio de sesión
+- Publicar, editar y eliminar ofertas
+- Ver las candidaturas recibidas y cambiar su estado (pendiente / en revisión / aceptada / rechazada)
+- Editar el perfil de empresa
 
-2. Start the app
+**Candidatos**
+- Registro / inicio de sesión
+- Explorar y buscar ofertas
+- Aplicar con carta de presentación
+- Ver el estado de sus candidaturas
+- Editar su perfil profesional
 
-   ```bash
-   npx expo start
-   ```
+---
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## 1. Arrancar en modo DEMO (sin configurar nada)
 
 ```bash
-npm run reset-project
+cd empleos-app
+npm install
+npm run web        # abre en el navegador
+# o:  npm run android   /   npm run ios   (requiere emulador o la app Expo Go)
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Cuentas de prueba (modo demo):
 
-### Other setup steps
+| Rol       | Email               | Contraseña |
+|-----------|---------------------|------------|
+| Empresa   | empresa@demo.com    | demo1234   |
+| Candidato | candidato@demo.com  | demo1234   |
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+> En modo demo los datos se guardan **localmente en el dispositivo** (AsyncStorage / localStorage).
+> Es solo para probar la interfaz; no hay servidor real.
 
-## Learn more
+---
 
-To learn more about developing your project with Expo, look at the following resources:
+## 2. Conectar Supabase (backend real)
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+1. Crea un proyecto gratis en <https://supabase.com>.
+2. En el **SQL Editor**, pega y ejecuta el contenido de [`supabase/schema.sql`](supabase/schema.sql).
+   Esto crea las tablas (`profiles`, `jobs`, `applications`), el trigger que genera el perfil
+   al registrarse y las políticas de seguridad (Row Level Security).
+3. En **Project Settings → API**, copia la *Project URL* y la *anon public key*.
+4. Copia `.env.example` a `.env` y rellena:
 
-## Join the community
+   ```
+   EXPO_PUBLIC_SUPABASE_URL=https://TU-PROYECTO.supabase.co
+   EXPO_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key
+   ```
 
-Join our community of developers creating universal apps.
+5. Reinicia el servidor (`npm run web`). La app detecta las credenciales y usa Supabase
+   automáticamente (el modo demo se desactiva solo).
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+> **Confirmación de email:** por defecto Supabase pide confirmar el email al registrarse.
+> Para desarrollo puedes desactivarlo en **Authentication → Providers → Email → "Confirm email"**.
+
+---
+
+## Estructura del proyecto
+
+```
+src/
+  app/                     # Rutas (Expo Router)
+    _layout.tsx            # Layout raíz: AuthProvider + navegación + toasts
+    index.tsx              # Redirección según sesión y rol
+    (auth)/                # sign-in, sign-up
+    (company)/             # Pestañas de empresa: jobs, applications, profile
+    (candidate)/           # Pestañas de candidato: explore, applications, profile
+    job/[id].tsx           # Detalle de oferta + aplicar
+    job-form.tsx           # Crear / editar oferta
+  components/              # UI reutilizable (kit, job-card, toast, perfil)
+  lib/
+    api.ts                 # Capa de datos: enruta a Supabase o al backend demo
+    supabase.ts            # Cliente Supabase
+    mock/backend.ts        # Backend demo (AsyncStorage)
+    auth.tsx               # Contexto de autenticación
+    types.ts               # Tipos del dominio
+supabase/schema.sql        # Esquema de la base de datos + RLS
+```
+
+## Cómo funciona la capa de datos
+
+Toda la app importa desde `src/lib/api.ts`. Ese módulo decide en tiempo de ejecución:
+si hay credenciales de Supabase válidas usa Supabase; si no, usa el backend demo local.
+El resto de la app no necesita saber cuál está activo.
+
+## Próximos pasos sugeridos
+
+- Subida de CV y logo de empresa (Supabase Storage + `expo-document-picker`)
+- Notificaciones push cuando cambia el estado de una candidatura (`expo-notifications`)
+- Filtros avanzados (ubicación, salario, tipo) y ofertas guardadas
+- Mensajería entre empresa y candidato
